@@ -12,6 +12,7 @@ mod ally;
 mod desk;
 mod look;
 mod pad;
+mod tv;
 
 use crp::input;
 use crp::spad::Nav;
@@ -162,6 +163,10 @@ pub struct App {
     pub allocating: bool,
     pub next_frame: Option<image::Handle>,
     shown: Option<Alloc>,
+    /// The controller view (tv.rs): on by itself when a controller is used on the desktop.
+    pub look: hearth_oss_kit_a::tv::Look,
+    pub tv_page: usize,
+    pub pal: hearth_ui::theme::Pal,
 }
 
 #[derive(Debug, Clone)]
@@ -222,6 +227,9 @@ pub enum Msg {
     Play(usize),
     Net(Net),
     Used(data::Used),
+    /// The mouse, touch or a key: back from the controller view (tv.rs).
+    TvPointer,
+    TvToastOff,
     Size(f32, f32),
     Allocated(image::Handle, Alloc),
     None,
@@ -463,6 +471,14 @@ impl App {
             search: String::new(),
             focus: 0,
             ring: true,
+            look: hearth_oss_kit_a::tv::Look::start(),
+            tv_page: match app::arg("--tv-page").as_deref() {
+                Some("stream") => 1,
+                Some("data") => 2,
+                Some("settings") => 3,
+                _ => 0,
+            },
+            pal: hearth_ui::theme::load(),
             conn: None,
             frame: None,
             still,
@@ -1286,8 +1302,22 @@ pub fn update(a: &mut App, m: Msg) -> Task<Msg> {
             a.used = u;
             check_warning(a)
         }
-        Msg::Key(ev) => on_key(a, ev),
+        Msg::Key(ev) => {
+            if matches!(ev, KEvent::KeyPressed { .. }) {
+                a.look.pointer();
+            }
+            on_key(a, ev)
+        }
+        Msg::Pad(b) if tv::able(a) => tv::press(a, b),
         Msg::Pad(b) => on_pad(a, b),
+        Msg::TvPointer => {
+            a.look.pointer();
+            Task::none()
+        }
+        Msg::TvToastOff => {
+            a.look.toast = false;
+            Task::none()
+        }
     }
 }
 
@@ -1693,7 +1723,9 @@ fn save_shot(px: Option<(u32, u32, Vec<u8>)>, still: Option<PathBuf>) -> Result<
 
 // ------------------------------------------------------------------ the window
 fn view(a: &App) -> iced::Element<'_, Msg> {
-    if a.ally {
+    if a.look.on && tv::able(a) {
+        tv::view(a)
+    } else if a.ally {
         ally::view(a)
     } else {
         desk::view(a)
@@ -1715,8 +1747,19 @@ fn sized(e: iced::Event, _s: iced::event::Status, _w: window::Id) -> Option<Msg>
     }
 }
 
+/// The mouse, a click or a touch while the controller view shows (tv.rs).
+fn tv_pointer(e: iced::Event, _s: iced::event::Status, _w: window::Id) -> Option<Msg> {
+    match e {
+        iced::Event::Mouse(iced::mouse::Event::CursorMoved { .. } | iced::mouse::Event::ButtonPressed(_)) | iced::Event::Touch(_) => Some(Msg::TvPointer),
+        _ => None,
+    }
+}
+
 fn subscription(a: &App) -> Subscription<Msg> {
     let mut s = vec![iced::keyboard::listen().map(Msg::Key), Subscription::run(pad::presses).map(Msg::Pad), Subscription::run(stream::events).map(Msg::Ev), iced::event::listen_with(sized)];
+    if a.look.on {
+        s.push(iced::event::listen_with(tv_pointer));
+    }
     if a.page == Page::Connecting {
         // The timer on Connecting (0:04): only while connecting.
         s.push(iced::time::every(Duration::from_secs(1)).map(|_| Msg::Tick));
@@ -1742,7 +1785,7 @@ fn main() -> iced::Result {
     }
     if app::handle_cli(
         "hearth-console-remote-play",
-        "Hearth Console Remote Play: play your own Xbox from anywhere (a Hearth Store app; not made by Microsoft).\n  --page welcome|signin|signed-in|consoles|connecting|stream|trouble|settings|cloud\n  --game-mode             the Ally's Game Mode pages (also when started in gamescope)\n  --show menu,bar,pill,disconnect-tip,warning,shot   (pictures)",
+        "Hearth Console Remote Play: play your own Xbox from anywhere (a Hearth Store app; not made by Microsoft).\n  --page welcome|signin|signed-in|consoles|connecting|stream|trouble|settings|cloud\n  --game-mode             the Ally's Game Mode pages (also when started in gamescope)\n  --show menu,bar,pill,disconnect-tip,warning,shot   (pictures)\n  --controller / --mouse  the controller view on or off (it switches by itself otherwise)\n  --tv-page stream|data|settings   the controller view's page",
     ) {
         return Ok(());
     }

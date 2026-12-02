@@ -118,6 +118,18 @@ HEARTH_CRP_NET="wifi|2.4|OfficeNet" run crp-5-connection-trouble 0 4 --page trou
 run crp-6-settings 20 3 --page settings
 run crp-8-cloud-optional 20 4 --page cloud
 
+# ---------------- the controller view (Hearth OS's board controller-views/31-remote-play; src/tv.rs)
+run crp-tv-1-your-xbox 20 3 --page consoles --controller
+run crp-tv-2-stream 0 3 --page consoles --controller --tv-page stream
+run crp-tv-3-data 0 3 --page consoles --controller --tv-page data
+run crp-tv-4-settings 0 3 --page consoles --controller --tv-page settings
+# a handheld's screen: 1920 x 1080 at 150 %
+swaymsg output HEADLESS-1 resolution 1920x1080 scale 1.5 >/dev/null
+sleep 0.5
+run crp-tv-5-handheld-your-xbox 0 3 --page consoles --controller
+run crp-tv-6-handheld-data 0 3 --page consoles --controller --tv-page data
+swaymsg output HEADLESS-1 scale 1 >/dev/null
+sleep 0.5
 # ---------------- Game Mode on the Ally (1280 x 800)
 swaymsg output HEADLESS-1 resolution 1280x800 >/dev/null
 sleep 0.5

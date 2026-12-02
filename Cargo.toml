@@ -27,6 +27,8 @@ stream = ["dep:gstreamer", "dep:gstreamer-webrtc", "dep:gstreamer-sdp", "dep:gst
 
 [dependencies]
 hearth-ui = { path = "hearth-os/hosts/hearth-ui" }
+# The controller view's look, shared with every Hearth app (src/tv.rs).
+hearth-oss-kit-a = { path = "hearth-os/hosts/hearth-ui/apps/oss-kit-a" }
 iced = { version = "0.14", default-features = false, features = ["wgpu", "tiny-skia", "wayland", "x11", "canvas", "crisp", "smol", "image"] }
 serde_json = "1"
 futures = "0.3"
